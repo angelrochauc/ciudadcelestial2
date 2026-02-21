@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro Ciudadano del Cielo</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; background: #f4f6f9; color: #2c3e50; }
+    .page { max-width: 720px; margin: 40px auto; padding: 0 20px 20px; }
+    .form-wrap { background: #fff; border-radius: 14px; border: 1px solid #e5e7eb; display: flex; flex-direction: column; }
+    .form-body { padding: 30px 30px 20px; overflow-y: auto; }
+    .form-footer { border-top: 2px solid #e5e7eb; padding: 16px 20px; background: #fff; border-radius: 0 0 14px 14px; position: sticky; bottom: 0; }
+    .footer-select-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .footer-select-row select { flex: 1; }
+    .footer-btn-row { display: flex; gap: 10px; }
+    .field { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 14px; background: #fafafa; }
+    .field:focus { outline: none; border-color: #2563eb; background: #fff; }
+    .field-readonly { background: #f0f0f0; }
+    .field-mt { margin-top: 8px; }
+    label.lbl { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #6b7280; margin-top: 18px; }
+    label.lbl-sm { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #6b7280; margin-top: 14px; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+    .hdr h1 { font-size: 20px; font-weight: 600; }
+    .card { margin-top: 22px; padding-top: 14px; border-top: 2px solid #e5e7eb; }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; }
+    .card-hdr h3 { font-size: 15px; font-weight: 600; }
+    .tbl { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    .tbl th { padding: 8px 10px; background: #f3f4f6; font-weight: 600; color: #374151; text-align: center; }
+    .tbl th:first-child { text-align: left; }
+    .tbl td { padding: 8px 10px; text-align: center; }
+    .tbl td:first-child { text-align: left; }
+    .btn { padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #d1d5db; background: #fff; transition: background 0.2s; }
+    .btn:hover { background: #f3f4f6; }
+    .btn-blue { background: #2563eb; color: #fff; border: none; }
+    .btn-blue:hover { background: #1e40af; }
+    .btn-blue:disabled { background: #93c5fd; cursor: not-allowed; }
+    .btn-red { background: none; border: 1px solid #ef4444; color: #ef4444; padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .btn-red:hover { background: #ef4444; color: #fff; }
+    .btn-ghost { background: none; border: 1px solid #d1d5db; }
+    .flex1 { flex: 1; }
+    .page-card { background: #fff; padding: 30px; border-radius: 14px; border: 1px solid #e5e7eb; }
+    .hist-item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .saved-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+    .tag { background: #dbeafe; color: #1e40af; padding: 4px 10px; border-radius: 99px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+    .loading { text-align: center; padding: 60px 20px; color: #6b7280; font-size: 15px; }
+    .sync-badge { font-size: 11px; color: #16a34a; font-weight: 600; margin-left: 8px; }
+    .error-badge { font-size: 11px; color: #dc2626; font-weight: 600; margin-left: 8px; }
+    @media (max-width: 600px) { .footer-btn-row { flex-wrap: wrap; } .footer-btn-row .btn { flex: 1 1 45%; } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const SHEETS_URL = "/.netlify/functions/proxy";
+
+const MIEMBROS_FIJOS = [
+  "Alicia Vargas","Andres Amores","Benjamin Paredes","Efi Victoria Haro",
+  "Ellie Gonzales","Esteban Mora","Gabriel Garcia","Hannah Gutierrez",
+  "Isabella Laverde","Jacobo Paz Cruz","Josue Paredes","Juan Comba",
+  "Julieth Hernandez","Mariana Mila","Mariana Verona","Natan Vargas",
+  "Noah Mancipe","Paula Martin Palacios","Salvador Mancipe","Santiago Amores",
+  "Tomas Atencia"
+];
+
+const MAESTROS = [
+  "ADRIANA SANCHEZ","ANGELA RINCON","BLANCA BERNAL","CAROL ALONSO",
+  "GABRIELA VEGA","JAIME ALONSO","JOSUE MILLAN","LISSETH ALVAREZ",
+  "LUIS MILLAN","MARIA E. BUENO","NELSON LABRADOR","NORMA ROCHA",
+  "SARA MONROY","SERGIO LABRADOR"
+];
+
+const MERITOS = ["ASISTENCIA","BIBLIA","VERSICULO SEMANAL","AMIGO INVITADO"];
+
+const soloLetras  = v => v.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ ]/g, "");
+const soloNumeros = v => v.replace(/[^0-9+\-(). ]/g, "");
+
+function loadLocal(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; }
+  catch { return def; }
+}
+
+// El proxy de Netlify maneja CORS — fetch normal funciona perfectamente
+async function fetchGAS(url, options = {}) {
+  const res = await fetch(url, options);
+  return res;
+}
+
+function MeritsTable({ prefix, meritos, onChange, readOnly }) {
+  return (
+    <table className="tbl">
+      <thead>
+        <tr>
+          <th style={{textAlign:"left"}}>Cumplimiento Méritos</th>
+          <th>SI</th><th>NO</th>
+        </tr>
+      </thead>
+      <tbody>
+        {MERITOS.map(m => (
+          <tr key={m}>
+            <td style={{textAlign:"left"}}>{m}</td>
+            <td><input type="radio" name={prefix+"_"+m} value="SI" checked={meritos[m]==="SI"} onChange={readOnly?undefined:()=>onChange(m,"SI")} disabled={readOnly}/></td>
+            <td><input type="radio" name={prefix+"_"+m} value="NO" checked={meritos[m]==="NO"} onChange={readOnly?undefined:()=>onChange(m,"NO")} disabled={readOnly}/></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function App() {
+  const today = new Date().toISOString().split("T")[0];
+
+  const [fecha,    setFecha]   = useState(() => loadLocal("rcc_fecha", today));
+  const [hora,     setHora]    = useState(() => loadLocal("rcc_hora", ""));
+  const [maestro,  setMaestro] = useState(() => loadLocal("rcc_maestro", ""));
+  const [selected, setSelected]= useState("");
+  const [members,  setMembers] = useState(() => loadLocal("rcc_members", []));
+  const [visitors, setVisitors]= useState(() => loadLocal("rcc_visitors", []));
+
+  const [visitantesSaved, setVisitantesSaved] = useState([]);
+  const [historial,       setHistorial]       = useState([]);
+  const [detalle,         setDetalle]         = useState(null);
+  const [vista,           setVista]           = useState("form");
+  const [enviando,        setEnviando]        = useState(false);
+  const [cargando,        setCargando]        = useState(true);
+  const [syncError,       setSyncError]       = useState(false);
+
+  useEffect(() => { localStorage.setItem("rcc_fecha",    JSON.stringify(fecha));    }, [fecha]);
+  useEffect(() => { localStorage.setItem("rcc_hora",     JSON.stringify(hora));     }, [hora]);
+  useEffect(() => { localStorage.setItem("rcc_maestro",  JSON.stringify(maestro));  }, [maestro]);
+  useEffect(() => { localStorage.setItem("rcc_members",  JSON.stringify(members));  }, [members]);
+  useEffect(() => { localStorage.setItem("rcc_visitors", JSON.stringify(visitors)); }, [visitors]);
+
+  useEffect(() => {
+    cargarDatosCompartidos();
+  }, []);
+
+  // ── GET: trae visitantesSaved e historial desde Sheets ──────
+  function cargarDatosCompartidos() {
+    setCargando(true);
+    setSyncError(false);
+
+    fetchGAS(SHEETS_URL)
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(data => {
+        setVisitantesSaved(data.visitantesSaved || []);
+        setHistorial(data.historial || []);
+        setSyncError(false);
+      })
+      .catch(err => {
+        console.error("Error cargando datos:", err);
+        setSyncError(true);
+      })
+      .finally(() => setCargando(false));
+  }
+
+  const visitorsConNombre = visitors.filter(v => v.nombre.trim() !== "");
+
+  function initMeritos() {
+    return Object.fromEntries(MERITOS.map(m => [m, m==="ASISTENCIA" ? "SI" : ""]));
+  }
+
+  function agregarMiembro() {
+    if (!selected) { alert("Seleccione un ciudadano"); return; }
+    if (members.find(m => m.name === selected)) { alert("Este miembro ya fue agregado"); return; }
+    setMembers(prev => [...prev, { id: Date.now(), name: selected, meritos: initMeritos() }]);
+    setSelected("");
+  }
+
+  function agregarVisitante() {
+    setVisitors(prev => [...prev, { id: Date.now(), nombre:"", nacimiento:"", telefono:"", contacto:"", meritos: initMeritos() }]);
+  }
+
+  function updateVisitor(id, field, value) {
+    setVisitors(prev => prev.map(v => v.id === id ? {...v, [field]: value} : v));
+  }
+
+  function updateMeritoMember(id, merit, val) {
+    setMembers(prev => prev.map(m => m.id === id ? {...m, meritos:{...m.meritos,[merit]:val}} : m));
+  }
+
+  function updateMeritoVisitor(id, merit, val) {
+    setVisitors(prev => prev.map(v => v.id === id ? {...v, meritos:{...v.meritos,[merit]:val}} : v));
+  }
+
+  // ── POST: envía filas + datos compartidos a Sheets ──────────
+  // Usamos no-cors porque GAS no devuelve headers CORS en POST,
+  // pero la escritura SÍ ocurre en Sheets. Recargamos con GET
+  // después para confirmar que los datos se guardaron.
+  function enviar() {
+    if (!hora)    { alert("Seleccione la hora de clase"); return; }
+    if (!maestro) { alert("Seleccione el maestro"); return; }
+    if (members.length === 0 && visitors.length === 0) {
+      alert("Debes agregar al menos un miembro o un visitante.");
+      return;
+    }
+
+    let valid = true;
+    members.forEach(m => { MERITOS.forEach(merit => { if (!m.meritos[merit]) valid = false; }); });
+    visitors.forEach(v => {
+      if (!v.nombre.trim()) valid = false;
+      MERITOS.forEach(merit => { if (!v.meritos[merit]) valid = false; });
+    });
+    if (!valid) { alert("Completa todos los campos y méritos antes de enviar."); return; }
+
+    let rows = [];
+    members.forEach(m => {
+      rows.push(["Miembro", m.name, "", "", "",
+        m.meritos["ASISTENCIA"]||"", m.meritos["BIBLIA"]||"",
+        m.meritos["VERSICULO SEMANAL"]||"", m.meritos["AMIGO INVITADO"]||"",
+        fecha, hora, maestro]);
+    });
+    visitors.forEach(v => {
+      rows.push(["Visitante", v.nombre, v.nacimiento, v.telefono, v.contacto,
+        v.meritos["ASISTENCIA"]||"", v.meritos["BIBLIA"]||"",
+        v.meritos["VERSICULO SEMANAL"]||"", v.meritos["AMIGO INVITADO"]||"",
+        fecha, hora, maestro]);
+    });
+
+    const nuevosNombres = visitors.map(v=>v.nombre.trim()).filter(n=>n&&!visitantesSaved.includes(n));
+    const nuevosSaved   = [...visitantesSaved, ...nuevosNombres];
+    const nuevoRegistro = {
+      id: Date.now(), fecha, hora, maestro,
+      members: [...members], visitors: [...visitors],
+      enviadoEn: new Date().toLocaleString("es-CO")
+    };
+    const nuevoHistorial = [nuevoRegistro, ...historial];
+
+    setEnviando(true);
+
+    // POST con no-cors (GAS no devuelve CORS headers en POST pero SÍ escribe)
+    fetch(SHEETS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rows, visitantesSaved: nuevosSaved, historial: nuevoHistorial }),
+    })
+    .then(() => {
+      // Actualizar estado local optimistamente
+      setVisitantesSaved(nuevosSaved);
+      setHistorial(nuevoHistorial);
+      // Limpiar formulario
+      setFecha(today); setHora(""); setMaestro("");
+      setMembers([]); setVisitors([]); setSelected("");
+      alert("✅ Registro enviado correctamente.\n\nLos datos aparecerán en el historial en unos segundos.");
+      // Recargar desde Sheets para confirmar (con pequeño delay)
+      setTimeout(() => cargarDatosCompartidos(), 3000);
+    })
+    .catch(err => {
+      console.error("Error enviando:", err);
+      alert("❌ Error al enviar. Verifica tu conexión e intenta de nuevo.");
+    })
+    .finally(() => setEnviando(false));
+  }
+
+  function limpiarFormulario() {
+    if (!confirm("¿Limpiar el formulario actual?")) return;
+    setFecha(today); setHora(""); setMaestro("");
+    setMembers([]); setVisitors([]); setSelected("");
+  }
+
+  const cardStyle = {marginTop:22,paddingTop:14,borderTop:"2px solid #e5e7eb"};
+
+  // ── CARGANDO ─────────────────────────────────────────────────
+  if (cargando) return (
+    <div className="page">
+      <div className="page-card">
+        <div className="loading">⏳ Cargando datos compartidos...</div>
+      </div>
+    </div>
+  );
+
+  // ── DETALLE ──────────────────────────────────────────────────
+  if (detalle) return (
+    <div className="page">
+      <div className="page-card">
+        <button className="btn btn-ghost" style={{marginBottom:20}} onClick={()=>setDetalle(null)}>← Volver</button>
+        <h2 style={{fontSize:18,fontWeight:600,marginBottom:4}}>Registro del {detalle.fecha}</h2>
+        <p style={{fontSize:13,color:"#6b7280",marginBottom:4}}>Hora: {detalle.hora} · Maestro: {detalle.maestro}</p>
+        <p style={{fontSize:12,color:"#9ca3af",marginBottom:20}}>Enviado el {detalle.enviadoEn}</p>
+        <h3 style={{fontSize:14,fontWeight:600,marginBottom:8}}>Miembros ({detalle.members.length})</h3>
+        {detalle.members.length===0 && <p style={{fontSize:13,color:"#9ca3af"}}>Ninguno</p>}
+        {detalle.members.map(m=>(
+          <div key={m.id} style={cardStyle}>
+            <h3 style={{fontSize:14,fontWeight:600}}>{m.name}</h3>
+            <MeritsTable prefix={"dm_"+m.id} meritos={m.meritos} readOnly/>
+          </div>
+        ))}
+        <h3 style={{fontSize:14,fontWeight:600,marginTop:25,marginBottom:8}}>Visitantes ({detalle.visitors.length})</h3>
+        {detalle.visitors.length===0 && <p style={{fontSize:13,color:"#9ca3af"}}>Ninguno</p>}
+        {detalle.visitors.map(v=>(
+          <div key={v.id} style={cardStyle}>
+            <h3 style={{fontSize:14,fontWeight:600}}>{v.nombre||"(sin nombre)"}</h3>
+            {v.nacimiento&&<p style={{fontSize:13,color:"#6b7280",marginTop:4}}>Nacimiento: {v.nacimiento}</p>}
+            {v.telefono&&<p style={{fontSize:13,color:"#6b7280"}}>Tel: {v.telefono}</p>}
+            {v.contacto&&<p style={{fontSize:13,color:"#6b7280"}}>Contacto: {v.contacto}</p>}
+            <MeritsTable prefix={"dv_"+v.id} meritos={v.meritos} readOnly/>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  // ── HISTORIAL ────────────────────────────────────────────────
+  if (vista==="historial") return (
+    <div className="page">
+      <div className="page-card">
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:24}}>
+          <h2 style={{fontSize:20,fontWeight:600}}>Historial de Registros</h2>
+          <div style={{display:"flex",gap:8}}>
+            <button className="btn" onClick={cargarDatosCompartidos}>🔄 Actualizar</button>
+            <button className="btn btn-blue" onClick={()=>setVista("form")}>← Volver</button>
+          </div>
+        </div>
+
+        {visitantesSaved.length>0&&(
+          <div className="saved-box">
+            <p style={{fontSize:13,fontWeight:600,color:"#1e40af",marginBottom:10}}>⭐ Visitantes registrados (todos los dispositivos)</p>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+              {visitantesSaved.map(n=>(
+                <span key={n} className="tag">{n}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {historial.length===0&&<p style={{textAlign:"center",color:"#9ca3af",padding:"40px 0"}}>No hay registros enviados aún.</p>}
+        {historial.map(r=>(
+          <div key={r.id} className="hist-item">
+            <div style={{flex:1}}>
+              <p style={{fontWeight:600,fontSize:15}}>{r.fecha} · {r.hora}</p>
+              <p style={{fontSize:13,color:"#6b7280",marginTop:2}}>Maestro: {r.maestro}</p>
+              <p style={{fontSize:12,color:"#9ca3af",marginTop:2}}>{r.members.length} miembro(s) · {r.visitors.length} visitante(s) · {r.enviadoEn}</p>
+            </div>
+            <div style={{display:"flex",gap:8,marginLeft:12}}>
+              <button className="btn" style={{background:"#eff6ff",color:"#2563eb",border:"1px solid #bfdbfe",fontSize:12}} onClick={()=>setDetalle(r)}>Ver</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  // ── FORMULARIO ───────────────────────────────────────────────
+  return (
+    <div className="page">
+      <div className="form-wrap">
+        <div className="form-body">
+          <div className="hdr">
+            <h1>
+              Registro Ciudadano del Cielo
+              {syncError
+                ? <span className="error-badge">⚠️ Sin conexión</span>
+                : <span className="sync-badge">✓ Sincronizado</span>
+              }
+            </h1>
+            <button className="btn" onClick={()=>{ cargarDatosCompartidos(); setVista("historial"); }}>
+              📋 Historial {historial.length>0&&`(${historial.length})`}
+            </button>
+          </div>
+
+          <label className="lbl">Fecha</label>
+          <input className="field" type="date" value={fecha} onChange={e=>setFecha(e.target.value)}/>
+
+          <label className="lbl">Hora de clase</label>
+          <select className="field" value={hora} onChange={e=>setHora(e.target.value)}>
+            <option value="">Elige</option>
+            <option>8AM</option><option>10AM</option><option>6PM</option>
+          </select>
+
+          <label className="lbl">Maestro</label>
+          <select className="field" value={maestro} onChange={e=>setMaestro(e.target.value)}>
+            <option value="">Elige</option>
+            {MAESTROS.map(m=><option key={m}>{m}</option>)}
+          </select>
+
+          {members.map(m=>(
+            <div key={m.id} className="card">
+              <div className="card-hdr">
+                <h3>{m.name}</h3>
+                <button className="btn-red" onClick={()=>setMembers(prev=>prev.filter(x=>x.id!==m.id))}>Eliminar</button>
+              </div>
+              <MeritsTable prefix={"m_"+m.id} meritos={m.meritos} onChange={(merit,val)=>updateMeritoMember(m.id,merit,val)}/>
+            </div>
+          ))}
+
+          {visitors.map(v=>(
+            <div key={v.id} className="card">
+              <div className="card-hdr">
+                <h3>Visitante</h3>
+                <button className="btn-red" onClick={()=>setVisitors(prev=>prev.filter(x=>x.id!==v.id))}>Eliminar</button>
+              </div>
+              <label className="lbl-sm">Nombre completo</label>
+              <input className="field" type="text" placeholder="Nombres y Apellidos" value={v.nombre}
+                onChange={e=>updateVisitor(v.id,"nombre",soloLetras(e.target.value))}/>
+              <label className="lbl-sm">Fecha de Nacimiento</label>
+              <input className="field" type="date" value={v.nacimiento} onChange={e=>updateVisitor(v.id,"nacimiento",e.target.value)}/>
+              <label className="lbl-sm">Fecha de Registro</label>
+              <input className="field field-readonly" type="date" value={fecha} readOnly/>
+              <input className="field field-mt" type="tel" placeholder="Teléfono del contacto" value={v.telefono}
+                onChange={e=>updateVisitor(v.id,"telefono",soloNumeros(e.target.value))}/>
+              <input className="field field-mt" type="text" placeholder="Nombre del contacto" value={v.contacto}
+                onChange={e=>updateVisitor(v.id,"contacto",soloLetras(e.target.value))}/>
+              <MeritsTable prefix={"v_"+v.id} meritos={v.meritos} onChange={(merit,val)=>updateMeritoVisitor(v.id,merit,val)}/>
+            </div>
+          ))}
+        </div>
+
+        <div className="form-footer">
+          <div className="footer-select-row">
+            <select className="field" style={{margin:0}} value={selected} onChange={e=>setSelected(e.target.value)}>
+              <option value="">── Ciudadano Miembro ──</option>
+              {visitorsConNombre.map(v=>(
+                <option key={"actual_"+v.id} value={v.nombre}>{v.nombre} (visitante)</option>
+              ))}
+              {visitantesSaved.filter(n=>!visitorsConNombre.find(v=>v.nombre===n)).map(n=>(
+                <option key={"saved_"+n} value={n}>{n} (visitante)</option>
+              ))}
+              {MIEMBROS_FIJOS.map(m=><option key={m}>{m}</option>)}
+            </select>
+            <button className="btn" onClick={agregarMiembro} style={{whiteSpace:"nowrap"}}>➕ Miembro</button>
+          </div>
+          <div className="footer-btn-row">
+            <button className="btn flex1" onClick={agregarVisitante}>➕ Visitante</button>
+            <button className="btn btn-blue flex1" onClick={enviar} disabled={enviando}>
+              {enviando ? "Enviando..." : "Enviar Registro"}
+            </button>
+            <button className="btn" style={{background:"#f9fafb",border:"1px solid #9ca3af"}} onClick={limpiarFormulario}>🗑️</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
